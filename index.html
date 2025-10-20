@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Канбан-доска</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #eaeaea;
+        }
+
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #7f8c8d;
+            font-size: 1.1rem;
+        }
+
+        .add-task-form {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            justify-content: center;
+        }
+
+        .task-input {
+            flex: 1;
+            max-width: 500px;
+            padding: 12px 15px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 1rem;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        }
+
+        .add-btn {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            font-weight: 500;
+        }
+
+        .add-btn:hover {
+            background-color: #2980b9;
+        }
+
+        .board {
+            display: flex;
+            gap: 20px;
+            overflow-x: auto;
+            padding: 10px 0;
+        }
+
+        .column {
+            flex: 1;
+            min-width: 300px;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            max-height: 80vh;
+        }
+
+        .column-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eaeaea;
+        }
+
+        .column-title {
+            font-weight: 600;
+            font-size: 1.2rem;
+        }
+
+        .task-count {
+            background-color: #eaeaea;
+            color: #7f8c8d;
+            border-radius: 50%;
+            width: 25px;
+            height: 25px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+        }
+
+        .todo .column-title {
+            color: #e74c3c;
+        }
+
+        .in-progress .column-title {
+            color: #f39c12;
+        }
+
+        .done .column-title {
+            color: #2ecc71;
+        }
+
+        .tasks-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 5px;
+            min-height: 100px;
+        }
+
+        .task-card {
+            background-color: white;
+            border-radius: 6px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            padding: 15px;
+            margin-bottom: 15px;
+            cursor: grab;
+            transition: transform 0.2s, box-shadow 0.2s;
+            border-left: 4px solid #3498db;
+        }
+
+        .task-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        .task-card.dragging {
+            opacity: 0.5;
+            transform: rotate(5deg);
+        }
+
+        .task-text {
+            margin-bottom: 10px;
+            word-break: break-word;
+        }
+
+        .task-date {
+            font-size: 0.8rem;
+            color: #7f8c8d;
+        }
+
+        .delete-btn {
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: background-color 0.3s;
+            margin-top: 10px;
+        }
+
+        .delete-btn:hover {
+            background-color: #c0392b;
+        }
+
+        .column.drop-zone {
+            background-color: #f8f9fa;
+            border: 2px dashed #3498db;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 20px;
+            color: #bdc3c7;
+            font-style: italic;
+        }
+
+        @media (max-width: 768px) {
+            .board {
+                flex-direction: column;
+            }
+            
+            .column {
+                min-width: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Канбан-доска</h1>
+            <p class="subtitle">Управляйте своими задачами эффективно</p>
+        </header>
+
+        <div class="add-task-form">
+            <input type="text" class="task-input" id="taskInput" placeholder="Введите новую задачу...">
+            <button class="add-btn" id="addTaskBtn">Добавить задачу</button>
+        </div>
+
+        <div class="board">
+            <div class="column todo" id="todoColumn">
+                <div class="column-header">
+                    <div class="column-title">To Do</div>
+                    <div class="task-count" id="todoCount">0</div>
+                </div>
+                <div class="tasks-container" id="todoTasks">
+                    <!-- Задачи будут добавляться сюда -->
+                </div>
+            </div>
+
+            <div class="column in-progress" id="inProgressColumn">
+                <div class="column-header">
+                    <div class="column-title">In Progress</div>
+                    <div class="task-count" id="inProgressCount">0</div>
+                </div>
+                <div class="tasks-container" id="inProgressTasks">
+                    <!-- Задачи будут добавляться сюда -->
+                </div>
+            </div>
+
+            <div class="column done" id="doneColumn">
+                <div class="column-header">
+                    <div class="column-title">Done</div>
+                    <div class="task-count" id="doneCount">0</div>
+                </div>
+                <div class="tasks-container" id="doneTasks">
+                    <!-- Задачи будут добавляться сюда -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Элементы DOM
+        const taskInput = document.getElementById('taskInput');
+        const addTaskBtn = document.getElementById('addTaskBtn');
+        const todoTasks = document.getElementById('todoTasks');
+        const inProgressTasks = document.getElementById('inProgressTasks');
+        const doneTasks = document.getElementById('doneTasks');
+        const todoColumn = document.getElementById('todoColumn');
+        const inProgressColumn = document.getElementById('inProgressColumn');
+        const doneColumn = document.getElementById('doneColumn');
+        const todoCount = document.getElementById('todoCount');
+        const inProgressCount = document.getElementById('inProgressCount');
+        const doneCount = document.getElementById('doneCount');
+
+        // Состояние приложения
+        let tasks = [];
+        let nextId = 1;
+
+        // Загрузка задач из localStorage при загрузке страницы
+        document.addEventListener('DOMContentLoaded', () => {
+            loadTasksFromStorage();
+            renderTasks();
+            setupEventListeners();
+        });
+
+        // Настройка обработчиков событий
+        function setupEventListeners() {
+            // Добавление новой задачи
+            addTaskBtn.addEventListener('click', addTask);
+            taskInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    addTask();
+                }
+            });
+
+            // Настройка Drag and Drop для колонок
+            setupColumnDropZone(todoColumn, 'todo');
+            setupColumnDropZone(inProgressColumn, 'inProgress');
+            setupColumnDropZone(doneColumn, 'done');
+        }
+
+        // Добавление новой задачи
+        function addTask() {
+            const text = taskInput.value.trim();
+            if (text === '') {
+                alert('Пожалуйста, введите текст задачи');
+                return;
+            }
+
+            const newTask = {
+                id: nextId++,
+                text: text,
+                status: 'todo',
+                createdAt: new Date().toISOString()
+            };
+
+            tasks.push(newTask);
+            taskInput.value = '';
+            saveTasksToStorage();
+            renderTasks();
+        }
+
+        // Удаление задачи
+        function deleteTask(id) {
+            tasks = tasks.filter(task => task.id !== id);
+            saveTasksToStorage();
+            renderTasks();
+        }
+
+        // Настройка зоны перетаскивания для колонки
+        function setupColumnDropZone(columnElement, status) {
+            // Разрешить сброс
+            columnElement.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                columnElement.classList.add('drop-zone');
+            });
+
+            columnElement.addEventListener('dragleave', () => {
+                columnElement.classList.remove('drop-zone');
+            });
+
+            columnElement.addEventListener('drop', (e) => {
+                e.preventDefault();
+                columnElement.classList.remove('drop-zone');
+                
+                const taskId = parseInt(e.dataTransfer.getData('text/plain'));
+                if (taskId) {
+                    moveTaskToColumn(taskId, status);
+                }
+            });
+        }
+
+        // Перемещение задачи в другую колонку
+        function moveTaskToColumn(taskId, newStatus) {
+            const taskIndex = tasks.findIndex(task => task.id === taskId);
+            if (taskIndex !== -1) {
+                tasks[taskIndex].status = newStatus;
+                saveTasksToStorage();
+                renderTasks();
+            }
+        }
+
+        // Сохранение задач в localStorage
+        function saveTasksToStorage() {
+            const dataToSave = {
+                tasks: tasks,
+                nextId: nextId
+            };
+            localStorage.setItem('kanbanBoard', JSON.stringify(dataToSave));
+        }
+
+        // Загрузка задач из localStorage
+        function loadTasksFromStorage() {
+            const storedData = localStorage.getItem('kanbanBoard');
+            if (storedData) {
+                const data = JSON.parse(storedData);
+                tasks = data.tasks || [];
+                nextId = data.nextId || 1;
+            }
+        }
+
+        // Отображение задач
+        function renderTasks() {
+            // Очистка контейнеров
+            todoTasks.innerHTML = '';
+            inProgressTasks.innerHTML = '';
+            doneTasks.innerHTML = '';
+
+            // Фильтрация задач по статусам
+            const todoTasksList = tasks.filter(task => task.status === 'todo');
+            const inProgressTasksList = tasks.filter(task => task.status === 'inProgress');
+            const doneTasksList = tasks.filter(task => task.status === 'done');
+
+            // Обновление счетчиков
+            todoCount.textContent = todoTasksList.length;
+            inProgressCount.textContent = inProgressTasksList.length;
+            doneCount.textContent = doneTasksList.length;
+
+            // Отображение задач в колонке To Do
+            if (todoTasksList.length === 0) {
+                todoTasks.innerHTML = '<div class="empty-state">Нет задач</div>';
+            } else {
+                todoTasksList.forEach(task => {
+                    todoTasks.appendChild(createTaskCard(task));
+                });
+            }
+
+            // Отображение задач в колонке In Progress
+            if (inProgressTasksList.length === 0) {
+                inProgressTasks.innerHTML = '<div class="empty-state">Нет задач</div>';
+            } else {
+                inProgressTasksList.forEach(task => {
+                    inProgressTasks.appendChild(createTaskCard(task));
+                });
+            }
+
+            // Отображение задач в колонке Done
+            if (doneTasksList.length === 0) {
+                doneTasks.innerHTML = '<div class="empty-state">Нет задач</div>';
+            } else {
+                doneTasksList.forEach(task => {
+                    doneTasks.appendChild(createTaskCard(task));
+                });
+            }
+        }
+
+        // Создание карточки задачи
+        function createTaskCard(task) {
+            const taskCard = document.createElement('div');
+            taskCard.className = 'task-card';
+            taskCard.draggable = true;
+            taskCard.setAttribute('data-task-id', task.id);
+
+            // Форматирование даты
+            const createdDate = new Date(task.createdAt);
+            const formattedDate = createdDate.toLocaleDateString('ru-RU', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric'
+            });
+
+            taskCard.innerHTML = `
+                <div class="task-text">${task.text}</div>
+                <div class="task-date">Создано: ${formattedDate}</div>
+                <button class="delete-btn">Удалить</button>
+            `;
+
+            // Обработчик для удаления задачи
+            const deleteBtn = taskCard.querySelector('.delete-btn');
+            deleteBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                deleteTask(task.id);
+            });
+
+            // Настройка Drag and Drop для карточки
+            taskCard.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('text/plain', task.id.toString());
+                taskCard.classList.add('dragging');
+            });
+
+            taskCard.addEventListener('dragend', () => {
+                taskCard.classList.remove('dragging');
+            });
+
+            return taskCard;
+        }
+    </script>
+</body>
+</html>
